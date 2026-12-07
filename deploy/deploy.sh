@@ -2,7 +2,7 @@
 # Deploys a given commit on the VM. Called by GitHub Actions over SSH after all
 # checks pass, or by hand:  ~/bajrang/deploy/deploy.sh [commit-sha|branch]
 #
-# Builds on the VM itself (native ARM64), applies migrations via the one-shot
+# Builds on the VM itself (native architecture: x86-64 or ARM64), applies migrations via the one-shot
 # `migrate` service, and waits for the app health check before declaring success.
 set -euo pipefail
 

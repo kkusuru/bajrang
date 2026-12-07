@@ -1,4 +1,4 @@
-# Production stack for the Oracle Cloud VM, published at app.sksap.com through
+# Production stack for the server VM, published at bajrangacadamy.com through
 # Cloudflare Tunnel. Nothing listens on a public port: cloudflared makes an
 # outbound connection to Cloudflare and forwards requests to app:3000.
 #
@@ -11,7 +11,7 @@ name: bajrang-prod
 x-app-env: &app-env
   DATABASE_URL: postgres://${POSTGRES_USER:-bajrang}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-bajrang}
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
-  BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env, e.g. https://app.sksap.com}
+  BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env, e.g. https://bajrangacadamy.com}
   BETTER_AUTH_TRUSTED_ORIGINS: ${PUBLIC_URL}
   # Only safe because the app is reachable solely via Cloudflare (see src/lib/auth.ts).
   CLIENT_IP_HEADER: cf-connecting-ip
@@ -68,7 +68,7 @@ services:
       app: { condition: service_healthy }
 
   # Nightly pg_dump (includes uploaded photos, which live in Postgres) to
-  # ./backups on the VM, optionally copied to Oracle Object Storage.
+  # ./backups on the VM, optionally copied to Azure Blob / Oracle Object Storage.
   backup:
     image: postgres:18-alpine
     restart: always

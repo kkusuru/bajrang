@@ -8,6 +8,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { BLOOD_GROUPS, SKILL_LEVELS, USER_STATUSES } from "../constants";
 
@@ -142,6 +143,14 @@ export const siteSettings = pgTable("site_settings", {
   heroChip1Value: text("hero_chip1_value").default("18 state medals"),
   heroChip2Label: text("hero_chip2_label").default("Batch size"),
   heroChip2Value: text("hero_chip2_value").default("Max 1 : 8 ratio"),
+  // Court booking. Minutes since midnight (IST); 1440 = midnight at day end.
+  bookingOpenMinute: integer("booking_open_minute").notNull().default(660),
+  bookingCloseMinute: integer("booking_close_minute").notNull().default(1440),
+  bookingSlotMinutes: integer("booking_slot_minutes").notNull().default(60),
+  bookingDaysAhead: integer("booking_days_ahead").notNull().default(7),
+  playoUrl: text("playo_url"),
+  // WhatsApp number for court bookings, stored as "+91XXXXXXXXXX". Null hides the button.
+  bookingWhatsapp: text("booking_whatsapp"),
   updatedAt: timestamp("updated_at")
     .notNull()
     .defaultNow()
@@ -236,6 +245,42 @@ export const memberships = pgTable(
   (t) => [index("memberships_user_id_idx").on(t.userId), index("memberships_end_date_idx").on(t.endDate)],
 );
 
+export const courts = pgTable("courts", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
+ * One booked court slot. Times are minutes since midnight (IST) so a change of
+ * slot length later still blocks overlapping slots. The unique index is a last
+ * line of defence; bookCourt() also checks overlap under an advisory lock.
+ */
+export const courtBookings = pgTable(
+  "court_bookings",
+  {
+    id: serial("id").primaryKey(),
+    courtId: integer("court_id")
+      .notNull()
+      .references(() => courts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookingDate: date("booking_date").notNull(),
+    startMinute: integer("start_minute").notNull(),
+    endMinute: integer("end_minute").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("court_bookings_slot_uq").on(t.courtId, t.bookingDate, t.startMinute),
+    index("court_bookings_date_idx").on(t.bookingDate),
+    index("court_bookings_user_idx").on(t.userId),
+  ],
+);
+
 // drizzle-orm 0.45 has no built-in bytea column; node-postgres returns Buffers.
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
@@ -257,3 +302,5 @@ export type Coach = typeof coaches.$inferSelect;
 export type TrainingSlot = typeof trainingSlots.$inferSelect;
 export type Program = typeof programs.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
+export type Court = typeof courts.$inferSelect;
+export type CourtBooking = typeof courtBookings.$inferSelect;

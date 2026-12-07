@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import {
   announcements,
   coaches,
+  courts,
   programs,
   siteSettings,
   testimonials,
@@ -37,7 +38,7 @@ async function seedAdmin() {
   console.log(`• admin ready: ${email}${existing ? " (already existed)" : ""}`);
 }
 
-async function isEmpty(table: typeof coaches | typeof programs | typeof trainingSlots | typeof announcements | typeof testimonials) {
+async function isEmpty(table: typeof coaches | typeof courts | typeof programs | typeof trainingSlots | typeof announcements | typeof testimonials) {
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(table);
   return count === 0;
 }
@@ -63,7 +64,7 @@ async function seedContent() {
       instagramUrl: "https://instagram.com",
       facebookUrl: "https://facebook.com",
       youtubeUrl: "https://youtube.com",
-      courtsCount: 8,
+      courtsCount: 5,
       studentsCount: 450,
       yearsRunning: 12,
       titlesWon: 120,
@@ -154,6 +155,11 @@ async function seedContent() {
       { name: "Rohan Patil", role: "Competitor batch", quote: "The video analysis sessions changed my doubles game completely. My rotations are finally automatic.", rating: 5, sortOrder: 2 },
       { name: "Anita Joshi", role: "Adult Fitness Rally", quote: "Best part of my week. Great workout, friendly group and coaches who correct technique without making you feel slow.", rating: 4, sortOrder: 3 },
     ]);
+  }
+  if (await isEmpty(courts)) {
+    await db.insert(courts).values(
+      [1, 2, 3, 4, 5].map((n) => ({ name: `Court ${n}`, description: "Wooden floor · BWF-grade mat", sortOrder: n })),
+    );
   }
   console.log("• site content ready");
 }

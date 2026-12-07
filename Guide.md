@@ -1,5 +1,7 @@
 # Deployment Guide — Bajrang Badminton Academy
 
+> **Superseded:** follow `DEPLOY.md` (Azure VM + bajrangacadamy.com, current Cloudflare dashboard). This older guide is kept for reference only.
+
 This guide takes a **brand-new Ubuntu 24.04 VM with nothing installed** to a live site at your subdomain (examples use **`app.sksap.com`**). After setup, **every push to GitHub deploys automatically**.
 
 It's written for your current setup:

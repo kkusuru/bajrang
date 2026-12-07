@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BLOOD_GROUPS, SKILL_LEVELS } from "@/lib/constants";
+import { SLOT_LENGTHS, parseHHMM } from "@/lib/booking";
 
 /** Free-form contact number (the academy's own phone on the website). */
 const phone = z
@@ -292,3 +293,55 @@ export const changePasswordSchema = z
   })
   .refine((v) => v.newPassword === v.confirmPassword, { path: ["confirmPassword"], error: "Passwords don't match" })
   .refine((v) => v.newPassword !== v.currentPassword, { path: ["newPassword"], error: "Pick a password you haven't used here" });
+
+// ---------------------------------------------------------------------------
+// Court booking
+// ---------------------------------------------------------------------------
+
+export const courtSchema = z.object({
+  name: text("Court name", 40),
+  description: optionalText(120),
+  sortOrder: int("Order", 0, 1000),
+  isActive: checkbox,
+});
+
+const hhmm = (label: string, asClosing = false) =>
+  z
+    .string()
+    .transform((v, ctx) => {
+      const m = parseHHMM(v, { asClosing });
+      if (m === null) {
+        ctx.addIssue({ code: "custom", message: `${label}: use HH:MM` });
+        return z.NEVER;
+      }
+      return m;
+    });
+
+/** Opening hours run within one calendar day; a closing time of 00:00 means midnight. */
+export const bookingSettingsSchema = z
+  .object({
+    bookingOpenMinute: hhmm("Opening time"),
+    bookingCloseMinute: hhmm("Closing time", true),
+    bookingSlotMinutes: z.coerce
+      .number({ error: "Pick a slot length" })
+      .refine((v) => (SLOT_LENGTHS as readonly number[]).includes(v), { error: "Pick a slot length" }),
+    bookingDaysAhead: int("Days ahead", 1, 30),
+    playoUrl: z
+      .union([z.literal(""), z.url({ protocol: /^https$/, error: "Enter the full https:// Playo link" })])
+      .optional()
+      .transform((v) => v || null),
+    bookingWhatsapp: z
+      .union([z.literal(""), mobileDigits])
+      .optional()
+      .transform((v) => (v ? `${MOBILE_PREFIX}${v}` : null)),
+  })
+  .refine((v) => v.bookingCloseMinute - v.bookingOpenMinute >= v.bookingSlotMinutes, {
+    path: ["bookingCloseMinute"],
+    error: "Closing time must leave room for at least one slot after opening",
+  });
+
+export const bookCourtSchema = z.object({
+  courtId: idSchema,
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  start: z.coerce.number().int().min(0).max(1439),
+});

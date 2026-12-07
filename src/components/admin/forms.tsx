@@ -5,7 +5,9 @@ import {
   promoteByEmail,
   resetMemberPassword,
   saveAnnouncement,
+  saveBookingSettings,
   saveCoach,
+  saveCourt,
   saveProgram,
   saveSettings,
   saveSlot,
@@ -18,7 +20,8 @@ import { ImageInput } from "@/components/ui/image-input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { BLOOD_GROUPS, SKILL_LEVELS } from "@/lib/constants";
-import type { Announcement, Coach, Program, SiteSettings, Testimonial, TrainingSlot, User } from "@/lib/db/schema";
+import { SLOT_LENGTHS, toHHMM } from "@/lib/booking";
+import type { Announcement, Coach, Court, Program, SiteSettings, Testimonial, TrainingSlot, User } from "@/lib/db/schema";
 import { capitalize } from "@/lib/utils";
 
 type WithDone = { onDone?: () => void };
@@ -176,7 +179,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings | null }) {
           </Group>
           <Group title="Headline numbers">
             <div className="grid gap-4 sm:grid-cols-4">
-              <Input label="Courts" name="courtsCount" type="number" min={0} defaultValue={s?.courtsCount ?? 0} error={e.courtsCount} />
+              <Input label="Courts" name="courtsCount" type="number" min={0} defaultValue={s?.courtsCount ?? 0} hint="Ignored while courts are set up under Courts & bookings" error={e.courtsCount} />
               <Input label="Students" name="studentsCount" type="number" min={0} defaultValue={s?.studentsCount ?? 0} error={e.studentsCount} />
               <Input label="Years running" name="yearsRunning" type="number" min={0} defaultValue={s?.yearsRunning ?? 0} error={e.yearsRunning} />
               <Input label="Titles won" name="titlesWon" type="number" min={0} defaultValue={s?.titlesWon ?? 0} error={e.titlesWon} />
@@ -287,6 +290,71 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <PasswordInput id="reset-password" label="New password" name="password" autoComplete="new-password" error={e.password} showStrength />
             <PasswordInput id="reset-confirm" label="Confirm new password" name="confirmPassword" autoComplete="new-password" error={e.confirmPassword} />
+          </div>
+        </>
+      )}
+    </AdminForm>
+  );
+}
+
+export function CourtForm({ court, onDone }: { court?: Court } & WithDone) {
+  const p = court ? `court-${court.id}-` : "court-new-";
+  return (
+    <AdminForm action={saveCourt} submitLabel={court ? "Save court" : "Add court"} resetOnSuccess={!court} onSuccess={onDone}>
+      {(e) => (
+        <>
+          {court && <input type="hidden" name="id" value={court.id} />}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input id={`${p}name`} label="Court name" name="name" defaultValue={court?.name} placeholder="Court 6" error={e.name} />
+            <Input id={`${p}desc`} label="Short note" name="description" defaultValue={court?.description ?? ""} placeholder="Wooden floor · AC" error={e.description} fieldClassName="sm:col-span-2" />
+          </div>
+          <div className="flex flex-wrap items-end gap-6">
+            <Input id={`${p}order`} label="Display order" name="sortOrder" type="number" min={0} defaultValue={court?.sortOrder ?? 0} error={e.sortOrder} fieldClassName="w-32" />
+            <Checkbox label="Open for booking (show on website)" name="isActive" defaultChecked={court?.isActive ?? true} />
+          </div>
+        </>
+      )}
+    </AdminForm>
+  );
+}
+
+export function BookingSettingsForm({ settings }: { settings: SiteSettings }) {
+  return (
+    <AdminForm action={saveBookingSettings} submitLabel="Save booking settings">
+      {(e) => (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Input id="bk-open" label="Opens at (IST)" name="bookingOpenMinute" type="time" step={900} defaultValue={toHHMM(settings.bookingOpenMinute)} error={e.bookingOpenMinute} />
+            <Input id="bk-close" label="Closes at (IST)" name="bookingCloseMinute" type="time" step={900} defaultValue={toHHMM(settings.bookingCloseMinute)} hint="00:00 = midnight" error={e.bookingCloseMinute} />
+            <Select
+              id="bk-slot"
+              label="Slot length"
+              name="bookingSlotMinutes"
+              defaultValue={String(settings.bookingSlotMinutes)}
+              options={SLOT_LENGTHS.map((m) => ({ value: String(m), label: m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} minutes` }))}
+              error={e.bookingSlotMinutes}
+            />
+            <Input id="bk-days" label="Bookable days ahead" name="bookingDaysAhead" type="number" min={1} max={30} defaultValue={settings.bookingDaysAhead} error={e.bookingDaysAhead} />
+          </div>
+          <Input
+            id="bk-playo"
+            label="Playo booking link"
+            name="playoUrl"
+            type="url"
+            defaultValue={settings.playoUrl ?? ""}
+            placeholder="https://playo.co/venues/…"
+            hint="Shown as a “Book on Playo” button. Leave blank to hide it."
+            error={e.playoUrl}
+          />
+          <div className="max-w-sm">
+            <PhoneInput
+              id="bk-whatsapp"
+              label="WhatsApp number for bookings"
+              name="bookingWhatsapp"
+              defaultValue={settings.bookingWhatsapp}
+              hint="Shown as a “Book on WhatsApp” button. Leave blank to hide it."
+              error={e.bookingWhatsapp}
+            />
           </div>
         </>
       )}

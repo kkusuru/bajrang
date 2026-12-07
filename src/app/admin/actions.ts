@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, gte, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -11,6 +11,8 @@ import { db } from "@/lib/db";
 import {
   announcements,
   coaches,
+  courtBookings,
+  courts,
   memberships,
   programs,
   siteSettings,
@@ -26,7 +28,9 @@ import { expireEndedMemberships, getMemberships } from "@/lib/membership-server"
 import {
   adminResetPasswordSchema,
   announcementSchema,
+  bookingSettingsSchema,
   coachSchema,
+  courtSchema,
   createAdminSchema,
   idSchema,
   memberEditSchema,
@@ -447,4 +451,47 @@ export async function deleteAnnouncement(id: number): Promise<ActionState> {
   await db.delete(announcements).where(eq(announcements.id, idSchema.parse(id)));
   refreshSite();
   return { ok: true, message: "Announcement deleted." };
+}
+
+// ---------------------------------------------------------------------------
+// Courts & booking
+// ---------------------------------------------------------------------------
+
+export async function saveCourt(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const parsed = courtSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return invalid(parsed.error);
+  const id = optionalId(formData);
+  if (id) await db.update(courts).set(parsed.data).where(eq(courts.id, id));
+  else await db.insert(courts).values(parsed.data);
+  refreshSite();
+  return { ok: true, message: id ? "Court updated." : `${parsed.data.name} added.` };
+}
+
+/** Refused while the court has upcoming bookings — cancel them or hide the court instead. */
+export async function deleteCourt(rawId: number): Promise<ActionState> {
+  await requireAdmin();
+  const id = idSchema.parse(rawId);
+  const [upcoming] = await db
+    .select({ id: courtBookings.id })
+    .from(courtBookings)
+    .where(and(eq(courtBookings.courtId, id), gte(courtBookings.bookingDate, academyToday())))
+    .limit(1);
+  if (upcoming) {
+    return { ok: false, message: "This court has upcoming bookings. Cancel them first, or untick “Open for booking” to hide it." };
+  }
+  const deleted = await db.delete(courts).where(eq(courts.id, id)).returning({ name: courts.name });
+  if (deleted.length === 0) return { ok: false, message: "Court not found." };
+  refreshSite();
+  return { ok: true, message: `${deleted[0]!.name} removed.` };
+}
+
+export async function saveBookingSettings(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const parsed = bookingSettingsSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return invalid(parsed.error);
+  const updated = await db.update(siteSettings).set(parsed.data).where(eq(siteSettings.id, 1)).returning({ id: siteSettings.id });
+  if (updated.length === 0) return { ok: false, message: "Save the site information first." };
+  refreshSite();
+  return { ok: true, message: "Booking hours updated." };
 }

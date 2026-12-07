@@ -15,6 +15,7 @@ const links = [
   { href: "/#coaches", label: "Coaches" },
   { href: "/#schedule", label: "Schedule" },
   { href: "/#contact", label: "Contact" },
+  { href: "/book", label: "Book a court" },
 ];
 
 type NavUser = { name: string; role?: string | null } | null;
@@ -29,6 +30,7 @@ export function Navbar({ user, academyName }: { user: NavUser; academyName?: str
   // Scroll-spy: highlight the section that sits in the upper-middle of the viewport.
   useEffect(() => {
     const sections = links
+      .filter((l) => l.href.startsWith("/#"))
       .map((l) => document.getElementById(l.href.slice(2)))
       .filter((el): el is HTMLElement => el !== null);
     if (!sections.length) return;

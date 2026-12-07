@@ -4,14 +4,15 @@ import { CalendarDays, Clock, Star, UserRound } from "lucide-react";
 import {
   deleteAnnouncement,
   deleteCoach,
+  deleteCourt,
   deleteProgram,
   deleteSlot,
   deleteTestimonial,
 } from "@/app/admin/actions";
-import { AnnouncementForm, CoachForm, ProgramForm, SlotForm, TestimonialForm } from "@/components/admin/forms";
+import { AnnouncementForm, CoachForm, CourtForm, ProgramForm, SlotForm, TestimonialForm } from "@/components/admin/forms";
 import { Avatar } from "@/components/ui/avatar";
 import { AddPanel, EditableItem } from "@/components/admin/ui";
-import type { Announcement, Coach, Program, Testimonial, TrainingSlot } from "@/lib/db/schema";
+import type { Announcement, Coach, Court, Program, Testimonial, TrainingSlot } from "@/lib/db/schema";
 import { capitalize, formatDate, formatINR, formatTime } from "@/lib/utils";
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -134,6 +135,27 @@ export function TestimonialManager({ items }: { items: Testimonial[] }) {
               </p>
               <p className="truncate text-sm text-white/50">{t.role} · “{t.quote}”</p>
             </div>
+          </div>
+        </EditableItem>
+      ))}
+    </div>
+  );
+}
+
+export function CourtManager({ courts, bookedToday }: { courts: Court[]; bookedToday: Record<number, number> }) {
+  return (
+    <div className="space-y-3">
+      <AddPanel label="Add a court">{(done) => <CourtForm onDone={done} />}</AddPanel>
+      {courts.length === 0 && <Empty>No courts yet.</Empty>}
+      {courts.map((c) => (
+        <EditableItem key={c.id} muted={!c.isActive} renderForm={(done) => <CourtForm court={c} onDone={done} />} deleteAction={() => deleteCourt(c.id)}>
+          <div data-testid="admin-court" className="min-w-0">
+            <p className="flex items-center gap-2 font-semibold text-white">
+              {c.name} <Hidden show={!c.isActive} />
+            </p>
+            <p className="truncate text-sm text-white/50">
+              {c.description ?? "—"} · {bookedToday[c.id] ?? 0} booked today
+            </p>
           </div>
         </EditableItem>
       ))}

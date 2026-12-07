@@ -114,16 +114,22 @@ Pages that run DB work before any request API must call `connection()` first. Ot
 - **Verification:** `/verify/[token]` is public but reachable only via the unguessable token, and shows only status, photo, name, ID and plan validity. `/admin/verify` is the front-desk scanner page (`parseScan` accepts a member ID or a scanned QR URL). The QR encodes `BETTER_AUTH_URL`, so that must be the public origin.
 - **To check a card by eye**, render the PDF with `pdftoppm` and decode it with `zbarimg` (both via apt in the Playwright image).
 
+**Court booking** (`courts`, `court_bookings`; public `/book`, home `#courts` teaser, admin `/admin/courts`, member list on `/dashboard`):
+- Hours, slot length, days ahead, the Playo link and the booking WhatsApp number live on `site_settings` (`booking_*`, `playo_url`, `booking_whatsapp`). The WhatsApp number is separate from the contact `whatsapp`, uses `PhoneInput` (stored `+91XXXXXXXXXX`), and `whatsappBookingUrl` builds the prefilled `wa.me` link (with court/day/time from the /book confirm bar). Blank hides the button, same as Playo. Buttons live in `components/booking/book-buttons.tsx`. Times are **minutes since midnight IST**; a closing time of `00:00` is stored as 1440 (midnight at day end). Defaults: 11:00 AM – 12:00 AM, 60-minute slots, 7 days.
+- Pure rules (slot grid, "past", overlap, formatting) are in `src/lib/booking.ts` (unit-tested); reads in `src/lib/court-booking-server.ts`. The public board sends other people's bookings only as "taken", never who.
+- `bookCourt` / `cancelBooking` (`src/app/book/actions.ts`) re-check everything server-side. Booking takes `pg_advisory_xact_lock(court, hashtext(date))` and checks for *overlap* (so changing slot length later still blocks clashes); a unique index on (court, date, start) is the backstop. Any signed-in, non-inactive account can book, max `MAX_BOOKINGS_PER_DAY` (2) slots a day (admins exempt). Members cancel their own upcoming bookings; admins cancel any.
+- Deleting a court is refused while it has upcoming bookings (hide it instead). Once any court is active, the home "courts" stat shows the active-court count rather than `site_settings.courts_count`.
+
 **Admin overview** (`/admin`): registrations-per-week chart, fees collected/outstanding, renewals due in 7 days (a member's *latest* plan end, so renewed members drop off), batch occupancy meters. Date bucketing is pure and tested in `src/lib/analytics.ts`.
 
 **Quality gates in e2e.** Besides feature flows, the suite runs axe (WCAG 2.1 AA) on key pages in both themes and checks that no page scrolls sideways at 360px and 768px. New UI must keep both green.
 
 ## Production
 
-See `DEPLOY.md`: an Oracle Cloud ARM VM running `docker-compose.prod.yml`, published at https://app.sksap.com via Cloudflare Tunnel (no public web port).
-- `.github/workflows/ci-deploy.yml` runs lint, typecheck, unit and e2e, then SSHes to the VM to run `deploy/deploy.sh <sha>`. The image is built **on the VM** (native ARM64).
+See `DEPLOY.md`: an Azure Ubuntu VM running `docker-compose.prod.yml`, published at https://bajrangacadamy.com (`www` redirects to it) via Cloudflare Tunnel (no public web port).
+- `.github/workflows/ci-deploy.yml` runs lint, typecheck, unit and e2e, then SSHes to the VM to run `deploy/deploy.sh <sha>`. The image is built **on the VM** (native architecture).
 - Production sets `CLIENT_IP_HEADER=cf-connecting-ip` so Better Auth rate-limits per real visitor. It's only safe because the app is unreachable except through Cloudflare.
-- The `backup` service (`deploy/backup.sh`) dumps nightly after 02:00 IST and can upload to Object Storage. It depends on `migrate`, so the first dump on a fresh server has the schema.
+- The `backup` service (`deploy/backup.sh`) dumps nightly after 02:00 IST and can upload to Azure Blob (SAS URL) or Oracle Object Storage. It depends on `migrate`, so the first dump on a fresh server has the schema.
 
 ## Gotchas
 

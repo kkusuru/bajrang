@@ -46,13 +46,13 @@ jobs:
         run: docker compose -p ci --profile test down -v
 
   deploy:
-    name: Deploy to app.sksap.com
+    name: Deploy to bajrangacadamy.com
     needs: [checks, e2e]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment:
       name: production
-      url: https://app.sksap.com
+      url: https://bajrangacadamy.com
     # One deploy at a time; a newer push waits instead of racing.
     concurrency:
       group: production
@@ -77,4 +77,4 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
             "bash ~/bajrang/deploy/deploy.sh ${{ github.sha }}"
       - name: Check the public site
-        run: curl -fsS --retry 5 --retry-delay 5 -o /dev/null https://app.sksap.com/api/auth/ok
+        run: curl -fsS --retry 5 --retry-delay 5 -o /dev/null https://bajrangacadamy.com/api/auth/ok

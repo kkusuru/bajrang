@@ -621,9 +621,9 @@ test("accessibility: key pages pass axe WCAG 2.1 AA in both themes", async ({ br
       const summary = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
       expect(summary, `${theme} ${path}`).toEqual([]);
     };
-    for (const path of ["/", "/login", "/register"]) await audit(path);
+    for (const path of ["/", "/book", "/login", "/register"]) await audit(path);
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD, "admin");
-    for (const path of ["/admin", "/admin/members", "/dashboard"]) await audit(path);
+    for (const path of ["/admin", "/admin/members", "/admin/courts", "/dashboard"]) await audit(path);
     await context.close();
   }
 });
@@ -652,8 +652,8 @@ test("admin members on a phone: rows become cards with status and actions on scr
 
 test("responsive: no page scrolls sideways on a 360px phone or a 768px tablet", async ({ browser }) => {
   test.setTimeout(240_000);
-  const publicPaths = ["/", "/login", "/register"];
-  const adminPaths = ["/admin", "/admin/inbox", "/admin/members", "/admin/admins", "/admin/coaches", "/admin/slots", "/admin/programs", "/admin/announcements", "/admin/testimonials", "/admin/settings", "/dashboard"];
+  const publicPaths = ["/", "/book", "/login", "/register"];
+  const adminPaths = ["/admin", "/admin/inbox", "/admin/courts", "/admin/members", "/admin/admins", "/admin/coaches", "/admin/slots", "/admin/programs", "/admin/announcements", "/admin/testimonials", "/admin/settings", "/dashboard"];
   for (const width of [360, 768]) {
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -851,4 +851,75 @@ test("batch finder filters the schedule by level", async ({ page }) => {
 
   await page.getByRole("button", { name: /^All batches/ }).click();
   await expect(cards).toHaveCount(total);
+});
+
+test("court booking: admin adds a court, Playo link and WhatsApp number; member books; slot greys out for others; cancel frees it", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const courtName = `Court ${uniqueWord()}`;
+  const playo = "https://playo.co/venues/bajrang-test";
+
+  await loginAdmin(page);
+  await page.goto("/admin/courts");
+  await page.getByLabel("Playo booking link").fill(playo);
+  await page.getByLabel("WhatsApp number for bookings").fill("9876501234");
+  await page.getByLabel("Opens at (IST)").fill("11:00");
+  await page.getByLabel("Closes at (IST)").fill("00:00");
+  await page.getByRole("button", { name: "Save booking settings" }).click();
+  await expect(page.getByText("Booking hours updated.")).toBeVisible();
+  await page.getByRole("button", { name: "Add a court" }).click();
+  await page.getByLabel("Court name").fill(courtName);
+  await page.getByRole("button", { name: "Add court", exact: true }).click();
+  await expect(page.getByText(`${courtName} added.`)).toBeVisible();
+
+  // Anonymous visitors see the grid (13 hourly slots, 11 AM – midnight) and the Playo + WhatsApp links.
+  const visitor = await browser.newPage();
+  await visitor.goto("/book");
+  await expect(visitor.getByRole("link", { name: /Book on Playo/ })).toHaveAttribute("href", playo);
+  await expect(visitor.getByRole("link", { name: /Book on WhatsApp/ })).toHaveAttribute("href", /^https:\/\/wa\.me\/919876501234\?text=/);
+  await visitor.goto("/#courts");
+  await expect(visitor.locator("#courts").getByRole("link", { name: /Book on WhatsApp/ })).toBeVisible();
+  await visitor.goto("/book");
+  const visitorCard = visitor.getByTestId("court-card").filter({ has: visitor.getByRole("heading", { name: courtName }) });
+  await expect(visitorCard.getByTestId("court-slot")).toHaveCount(13);
+
+  // A newly registered (pending) member books tomorrow 11:00 AM on that court.
+  const email = `booker-${unique()}@test.dev`;
+  await page.context().clearCookies();
+  await register(page, "Court Booker", email);
+  await page.goto("/book");
+  await page.getByRole("navigation", { name: "Pick a day" }).getByRole("link").nth(1).click();
+  await page.waitForURL(/date=/);
+  const tomorrow = new URL(page.url()).searchParams.get("date")!;
+  const card = page.getByTestId("court-card").filter({ has: page.getByRole("heading", { name: courtName }) });
+  await card.getByRole("button", { name: `${courtName}, 11:00 AM – 12:00 PM: available` }).click();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByText(new RegExp(`${courtName} booked`))).toBeVisible();
+  await expect(card.locator('[data-testid="court-slot"][data-state="mine"]')).toHaveCount(1);
+
+  // Everyone else sees that slot greyed out as booked.
+  await visitor.goto(`/book?date=${tomorrow}`);
+  const booked = visitorCard.locator('[data-testid="court-slot"][data-state="booked"]');
+  await expect(booked).toHaveCount(1);
+  await expect(booked).toHaveAttribute("aria-label", `${courtName}, 11:00 AM – 12:00 PM: booked`);
+
+  // The member's dashboard lists the booking; cancelling frees the slot.
+  await page.goto("/dashboard");
+  const mine = page.getByTestId("my-bookings").getByRole("listitem").filter({ hasText: courtName });
+  await expect(mine).toContainText("11:00 AM – 12:00 PM");
+  await mine.getByRole("button", { name: "Cancel" }).click();
+  await mine.getByRole("button", { name: "Tap to cancel" }).click();
+  await expect(page.getByText("Booking cancelled.")).toBeVisible();
+  await visitor.reload();
+  await expect(booked).toHaveCount(0);
+  await visitor.close();
+
+  // Admin removes the court; it disappears from the booking page.
+  await loginAdmin(page);
+  await page.goto("/admin/courts");
+  const row = page.getByTestId("admin-court").filter({ hasText: courtName }).locator("xpath=ancestor::div[contains(@class, 'glass')][1]");
+  await row.getByRole("button", { name: "Delete" }).click();
+  await row.getByRole("button", { name: "Click to confirm" }).click();
+  await expect(page.getByText(`${courtName} removed.`)).toBeVisible();
+  await page.goto("/book");
+  await expect(page.getByRole("heading", { name: courtName })).toHaveCount(0);
 });

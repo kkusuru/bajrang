@@ -4,8 +4,8 @@
 # Nightly Postgres backup, run by the `backup` service in docker-compose.prod.yml.
 #   - Writes /backups/bajrang-YYYY-MM-DD.sql.gz once a day after BACKUP_HOUR (IST).
 #   - Deletes local dumps older than BACKUP_KEEP_DAYS.
-#   - If BACKUP_UPLOAD_URL (an Oracle Object Storage PAR URL ending in /o/) is set,
-#     uploads each dump there as well.
+#   - If BACKUP_UPLOAD_URL (an Azure Blob container SAS URL, or an Oracle Object
+#     Storage PAR URL ending in /o/) is set, uploads each dump there as well.
 # Restart-safe: it checks for today's file rather than relying on a timer.
 #   Run one immediately:  docker compose -f docker-compose.prod.yml exec backup sh /backup.sh now
 set -eu
@@ -26,7 +26,14 @@ backup() {
   echo "[backup] wrote $file ($(du -h "$file" | cut -f1))"
 
   if [ -n "${BACKUP_UPLOAD_URL:-}" ]; then
-    if curl -fsS --retry 3 -T "$file" "${BACKUP_UPLOAD_URL%/}/$(basename "$file")"; then
+    # Accepts an Oracle PAR URL (…/o/) or an Azure Blob container SAS URL
+    # (https://<acct>.blob.core.windows.net/<container>?sv=…): the file name goes
+    # before the query string. Azure needs the x-ms-blob-type header; Oracle ignores it.
+    case "$BACKUP_UPLOAD_URL" in
+      *\?*) target="${BACKUP_UPLOAD_URL%%\?*}"; target="${target%/}/$(basename "$file")?${BACKUP_UPLOAD_URL#*\?}" ;;
+      *) target="${BACKUP_UPLOAD_URL%/}/$(basename "$file")" ;;
+    esac
+    if curl -fsS --retry 3 -H "x-ms-blob-type: BlockBlob" -T "$file" "$target"; then
       echo "[backup] uploaded to object storage"
     else
       echo "[backup] WARNING: upload failed; the local copy is kept" >&2

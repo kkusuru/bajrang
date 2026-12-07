@@ -36,6 +36,20 @@
       "when": 1790784805209,
       "tag": "0004_id_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795773294917,
+      "tag": "0005_court_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796632274264,
+      "tag": "0006_booking_whatsapp",
+      "breakpoints": true
     }
   ]
 }

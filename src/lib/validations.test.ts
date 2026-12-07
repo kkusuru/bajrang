@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adminResetPasswordSchema,
+  bookingSettingsSchema,
   changePasswordSchema,
   coachSchema,
   parsePageSize,
@@ -108,5 +109,26 @@ describe("password schemas", () => {
     expect(same.success).toBe(false);
     const ok = changePasswordSchema.safeParse({ currentPassword: "Player@12345", newPassword: "Player@67890", confirmPassword: "Player@67890" });
     expect(ok.success).toBe(true);
+  });
+});
+
+describe("bookingSettingsSchema", () => {
+  const base = { bookingOpenMinute: "11:00", bookingCloseMinute: "00:00", bookingSlotMinutes: "60", bookingDaysAhead: "7", playoUrl: "", bookingWhatsapp: "" };
+
+  it("treats a 00:00 close as midnight and blanks the Playo link and WhatsApp number", () => {
+    expect(bookingSettingsSchema.parse(base)).toEqual({ bookingOpenMinute: 660, bookingCloseMinute: 1440, bookingSlotMinutes: 60, bookingDaysAhead: 7, playoUrl: null, bookingWhatsapp: null });
+  });
+
+  it("rejects closing before opening, odd slot lengths and non-https links", () => {
+    expect(bookingSettingsSchema.safeParse({ ...base, bookingCloseMinute: "10:00" }).success).toBe(false);
+    expect(bookingSettingsSchema.safeParse({ ...base, bookingSlotMinutes: "50" }).success).toBe(false);
+    expect(bookingSettingsSchema.safeParse({ ...base, playoUrl: "http://playo.co/x" }).success).toBe(false);
+    expect(bookingSettingsSchema.safeParse({ ...base, playoUrl: "https://playo.co/venues/x" }).success).toBe(true);
+  });
+
+  it("stores the booking WhatsApp number with a fixed +91 and needs exactly 10 digits", () => {
+    expect(bookingSettingsSchema.parse({ ...base, bookingWhatsapp: "9876543210" }).bookingWhatsapp).toBe("+919876543210");
+    expect(bookingSettingsSchema.safeParse({ ...base, bookingWhatsapp: "98765" }).success).toBe(false);
+    expect(bookingSettingsSchema.safeParse({ ...base, bookingWhatsapp: "+919876543210" }).success).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Globe,
   Inbox,
+  LandPlot,
   LayoutGrid,
   Megaphone,
   ScanLine,
@@ -32,6 +33,7 @@ const groups = [
     label: "Website",
     items: [
       { href: "/admin/coaches", label: "Coaches", icon: UserRoundCog },
+      { href: "/admin/courts", label: "Courts & bookings", icon: LandPlot },
       { href: "/admin/slots", label: "Slots", icon: CalendarClock },
       { href: "/admin/programs", label: "Programs & fees", icon: Tag },
       { href: "/admin/announcements", label: "Announcements", icon: Megaphone },

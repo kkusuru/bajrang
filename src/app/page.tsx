@@ -1,3 +1,4 @@
+import { CourtsSection } from "@/components/booking/courts-section";
 import { Hero } from "@/components/site/hero";
 import { Navbar } from "@/components/site/navbar";
 import { SiteChrome } from "@/components/site/site-chrome";
@@ -13,11 +14,13 @@ import {
   Testimonials,
 } from "@/components/site/sections";
 import { getPublicContent } from "@/lib/content";
+import { getCourtBoard } from "@/lib/court-booking-server";
 import { getSession } from "@/lib/dal";
 
 export default async function HomePage() {
-  const [content, session] = await Promise.all([getPublicContent(), getSession()]);
-  const { settings } = content;
+  const [content, session, board] = await Promise.all([getPublicContent(), getSession(), getCourtBoard(undefined, null)]);
+  // The courts stat follows the bookable courts once any are set up.
+  const settings = content.settings && board.courts.length > 0 ? { ...content.settings, courtsCount: board.courts.length } : content.settings;
 
   if (!settings) {
     return (
@@ -54,6 +57,7 @@ export default async function HomePage() {
         <About settings={settings} />
         <Programs programs={content.programs} />
         <Coaches coaches={content.coaches} />
+        <CourtsSection board={board} />
         <Schedule slots={content.slots} />
         <News items={content.announcements} />
         <Contact settings={settings} />

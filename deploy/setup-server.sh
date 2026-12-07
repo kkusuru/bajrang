@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup for a fresh Ubuntu 24.04 (ARM) VM on Oracle Cloud.
-# Run as the default `ubuntu` user:
+# One-time setup for a fresh Ubuntu 24.04 VM (Azure, Oracle, … — x86-64 or ARM).
+# Run as the VM admin user you log in with (e.g. `azureuser`, `ubuntu`):
 #   curl -fsSL https://raw.githubusercontent.com/<you>/<repo>/main/deploy/setup-server.sh -o setup.sh   (public repo)
 #   ...or copy this file over with scp, then:  bash setup.sh git@github.com:<you>/<repo>.git
 set -euo pipefail

@@ -9,15 +9,16 @@ type Props = {
   name?: string;
   defaultValue?: string | null;
   error?: string | string[];
+  hint?: string;
 };
 
 /** Mobile number with a fixed +91 prefix; accepts exactly 10 digits. */
-export function PhoneInput({ id, label = "Phone", name = "phone", defaultValue, error }: Props) {
+export function PhoneInput({ id, label = "Phone", name = "phone", defaultValue, error, hint }: Props) {
   const controlId = id ?? name;
   // Stored values look like "+919876543210"; show only the local 10 digits.
   const digits = (defaultValue ?? "").replace(/\D/g, "").slice(-10);
   return (
-    <Field label={label} htmlFor={controlId} error={error}>
+    <Field label={label} htmlFor={controlId} error={error} hint={hint}>
       <div className="flex">
         <span className="inline-flex items-center rounded-l-xl border border-r-0 border-white/10 bg-white/[0.08] px-3 text-sm font-semibold text-white/70 select-none">
           +91

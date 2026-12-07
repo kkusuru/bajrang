@@ -16,7 +16,10 @@ import {
   Droplet,
   IdCard,
   KeyRound,
+  LandPlot,
 } from "lucide-react";
+import { cancelBooking } from "@/app/book/actions";
+import { ActionButton } from "@/components/admin/action-button";
 import { ChangePasswordForm } from "./change-password-form";
 import { PhotoForm } from "./photo-form";
 import { Logo } from "@/components/brand/logo";
@@ -27,7 +30,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { RoleBadge, StatusBadge } from "@/components/ui/status-badge";
 import { FeeMeters, MembershipTimeCard } from "@/components/membership/membership-charts";
+import { formatBookingDate, formatSlot } from "@/lib/booking";
 import { getPublicContent } from "@/lib/content";
+import { getUpcomingBookings } from "@/lib/court-booking-server";
 import { academyToday, pickCurrentPlan } from "@/lib/membership";
 import { expireEndedMemberships, getMemberships } from "@/lib/membership-server";
 import { isAdmin, requireUser } from "@/lib/dal";
@@ -72,7 +77,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const copy = statusCopy[status];
   const settings = content.settings;
   const today = academyToday();
-  const history = await getMemberships(user.id);
+  const [history, bookings] = await Promise.all([getMemberships(user.id), getUpcomingBookings(user.id)]);
   // Show the running plan, else the next upcoming one, else the latest.
   const current = pickCurrentPlan(history, today);
   const totalPaid = history.reduce((sum, m) => sum + m.amountPaid, 0);
@@ -213,6 +218,36 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
               <p className="glass mt-5 rounded-3xl p-6 text-white/60">
                 No membership recorded yet. Once you pay for a program, the academy records it here with your dates and days left.
               </p>
+            )}
+          </section>
+        </Reveal>
+
+        <Reveal delay={0.14}>
+          <section className="mt-10" aria-labelledby="bookings-heading">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="bookings-heading" className="font-display text-2xl font-bold text-white">My court bookings</h2>
+              <LinkButton href="/book" size="sm">
+                <LandPlot className="size-4" /> Book a court
+              </LinkButton>
+            </div>
+            {bookings.length > 0 ? (
+              <ul className="mt-5 grid gap-3 md:grid-cols-2" data-testid="my-bookings">
+                {bookings.map((b) => (
+                  <li key={b.id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+                    <div>
+                      <p className="font-semibold text-white">{b.courtName}</p>
+                      <p className="text-sm text-white/60">
+                        {formatBookingDate(b.date)} · {formatSlot(b)}
+                      </p>
+                    </div>
+                    <ActionButton action={cancelBooking.bind(null, b.id)} variant="ghost" confirm="Tap to cancel">
+                      Cancel
+                    </ActionButton>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="glass mt-5 rounded-3xl p-6 text-white/60">No upcoming bookings. Courts are open for hourly booking — pick a slot.</p>
             )}
           </section>
         </Reveal>
